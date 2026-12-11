@@ -1,11 +1,15 @@
 import streamlit as st
-import pandas as pd
-from supabase import create_client, Client
+from supabase import create_client
+
+url = st.secrets.get("SUPABASE_URL", "")
+key = st.secrets.get("SUPABASE_KEY", "")
+
+st.write("URL:", url)
+st.write("Key prefix:", key[:15] if key else "MISSING")
+st.write("Key length:", len(key))
 
 @st.cache_resource
 def init_supabase():
-    url = st.secrets["SUPABASE_URL"]
-    key = st.secrets["SUPABASE_KEY"]
     return create_client(url, key)
 
 supabase = init_supabase()
