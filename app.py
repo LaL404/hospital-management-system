@@ -644,9 +644,90 @@ elif page == "Patient Management":
 
 
 # =========================================================
-# OTHER MODULES - TO BE IMPLEMENTED
+# Doctor Management
 # =========================================================
 
+# Doctor Management
+elif page == "Doctor Management":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Doctor Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search hospital doctors.")
+
+    try:
+        response = (
+            db.table("doctor")
+            .select(
+                "doctor_id, name, specialty, license_no, "
+                "department(department_name)"
+            )
+            .order("doctor_id")
+            .execute()
+        )
+
+        doctors = []
+
+        for item in response.data:
+            department = item.get("department")
+
+            if isinstance(department, list):
+                department_name = (
+                    department[0]["department_name"]
+                    if department else ""
+                )
+            else:
+                department_name = (
+                    department.get("department_name", "")
+                    if department else ""
+                )
+
+            doctors.append({
+                "Doctor ID": item["doctor_id"],
+                "Doctor Name": item["name"],
+                "Specialty": item["specialty"],
+                "License Number": item["license_no"],
+                "Department": department_name
+            })
+
+        doctors_df = pd.DataFrame(doctors)
+
+        st.divider()
+
+        st.subheader("Doctor List")
+
+        search = st.text_input(
+            "🔍 Search by Doctor Name, Specialty or License Number",
+            placeholder="Enter search term..."
+        )
+
+        if search and not doctors_df.empty:
+            mask = doctors_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            doctors_df = doctors_df[mask]
+
+        st.dataframe(
+            doctors_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total doctors displayed: {len(doctors_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load doctor data: {e}")
 else:
 
     st.markdown(
