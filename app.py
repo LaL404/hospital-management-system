@@ -475,7 +475,7 @@ elif page == "Patient Management":
 
            has_dob = st.checkbox("Add Date of Birth")
 
-            if has_dob:
+           if has_dob:
                 date_of_birth = st.date_input(
                     "Date of Birth",
                     value=date.today(),
