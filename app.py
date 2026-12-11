@@ -897,7 +897,7 @@ elif page == "Appointment Management":
 # =========================================================
 # Medical Management
 # =========================================================      
-# Medical Records
+
 elif page == "Medical Records":
 
     db = st.session_state.auth_client
@@ -1306,6 +1306,111 @@ elif page == "Notifications":
 
     except Exception as e:
         st.error(f"Unable to load notifications: {e}")
+# =========================================================
+# AI Assistance
+# =========================================================   
+elif page == "AI Assistance":
+
+    st.title("🤖 AI Assistance")
+    st.write("View AI assistance requests and responses.")
+
+    try:
+        response = (
+            db.table("ai_assistance")
+            .select("ai_id, request_type, response, request_date, patient(name)")
+            .order("request_date", desc=True)
+            .execute()
+        )
+
+        df = pd.DataFrame(response.data)
+
+        if not df.empty:
+
+            df["patient_name"] = df["patient"].apply(
+                lambda x: x.get("name") if x else "N/A"
+            )
+
+            df = df.drop(columns=["patient"])
+
+            df = df.rename(columns={
+                "ai_id": "Request ID",
+                "request_type": "Request Type",
+                "response": "AI Response",
+                "request_date": "Request Date",
+                "patient_name": "Patient"
+            })
+
+            st.dataframe(
+                df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.metric("Total AI Requests", len(df))
+
+        else:
+            st.info("No AI assistance records found.")
+
+    except Exception as e:
+        st.error(f"Unable to load AI assistance records: {e}")
+# =========================================================
+# User Management
+# =========================================================   
+elif page == "User Management":
+
+    st.title("👥 User Management")
+
+    if st.session_state.user_profile["role_id"] != 1:
+
+        st.warning(
+            "Access denied. Only Admin users can access User Management."
+        )
+
+    else:
+
+        st.write("View registered system users and their roles.")
+
+        try:
+            response = (
+                db.table("system_user")
+                .select(
+                    "user_id, username, account_status, role_id, role(role_name)"
+                )
+                .order("user_id")
+                .execute()
+            )
+
+            df = pd.DataFrame(response.data)
+
+            if not df.empty:
+
+                df["role_name"] = df["role"].apply(
+                    lambda x: x.get("role_name") if x else "N/A"
+                )
+
+                df = df.drop(columns=["role"])
+
+                df = df.rename(columns={
+                    "user_id": "User ID",
+                    "username": "Username",
+                    "account_status": "Account Status",
+                    "role_id": "Role ID",
+                    "role_name": "Role"
+                })
+
+                st.dataframe(
+                    df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.metric("Total System Users", len(df))
+
+            else:
+                st.info("No system users found.")
+
+        except Exception as e:
+            st.error(f"Unable to load system users: {e}")
 else:
 
     st.markdown(
