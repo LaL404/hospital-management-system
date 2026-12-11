@@ -1140,6 +1140,172 @@ elif page == "Prescriptions":
 
     except Exception as e:
         st.error(f"Unable to load prescription data: {e}")
+# =========================================================
+# Billing & Payments
+# =========================================================
+
+elif page == "Billing & Payments":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Billing & Payments</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View hospital invoices and payment records.")
+
+    try:
+        # Retrieve invoices
+        billing_response = (
+            db.table("billing")
+            .select(
+                "invoice_id, total_amount, payment_status, "
+                "insurance, patient(name), appointment_id"
+            )
+            .order("invoice_id")
+            .execute()
+        )
+
+        invoices = []
+
+        for item in billing_response.data:
+
+            patient = item.get("patient")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            invoices.append({
+                "Invoice ID": item["invoice_id"],
+                "Patient": patient_name,
+                "Appointment ID": item["appointment_id"],
+                "Total Amount": item["total_amount"],
+                "Payment Status": item["payment_status"],
+                "Insurance": item["insurance"]
+            })
+
+        billing_df = pd.DataFrame(invoices)
+
+        st.subheader("Invoices")
+
+        st.dataframe(
+            billing_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(f"Total invoices: {len(billing_df)}")
+
+        st.divider()
+
+        # Retrieve payments
+        st.subheader("Payment Records")
+
+        payment_response = (
+            db.table("payment")
+            .select(
+                "payment_id, payment_date, payment_amount, "
+                "payment_method, status, invoice_id"
+            )
+            .order("payment_id")
+            .execute()
+        )
+
+        payments_df = pd.DataFrame(payment_response.data)
+
+        st.dataframe(
+            payments_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(f"Total payments: {len(payments_df)}")
+
+    except Exception as e:
+        st.error(f"Unable to load billing data: {e}")
+# =========================================================
+# Notifications
+# =========================================================
+
+elif page == "Notifications":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Notification Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View hospital notifications.")
+
+    try:
+        response = (
+            db.table("notification")
+            .select(
+                "notification_id, notification_type, message, "
+                "notification_date, status, patient(name)"
+            )
+            .order("notification_date", desc=True)
+            .execute()
+        )
+
+        notifications = []
+
+        for item in response.data:
+
+            patient = item.get("patient")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            notifications.append({
+                "Notification ID": item["notification_id"],
+                "Patient": patient_name,
+                "Type": item["notification_type"],
+                "Message": item["message"],
+                "Date": item["notification_date"],
+                "Status": item["status"]
+            })
+
+        notifications_df = pd.DataFrame(notifications)
+
+        st.divider()
+        st.subheader("Notification List")
+
+        search = st.text_input(
+            "🔍 Search by Patient, Type or Status",
+            placeholder="Enter search term..."
+        )
+
+        if search and not notifications_df.empty:
+
+            mask = notifications_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            notifications_df = notifications_df[mask]
+
+        st.dataframe(
+            notifications_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total notifications displayed: {len(notifications_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load notifications: {e}")
 else:
 
     st.markdown(
