@@ -467,15 +467,17 @@ elif page == "Patient Management":
 
         st.subheader("Register New Patient")
 
+        # Keep the checkbox outside the form so the date picker
+        # appears immediately when the checkbox is selected.
+        has_dob = st.checkbox("Add Date of Birth")
+
         with st.form("patient_form"):
 
             name = st.text_input("Patient Name")
 
             national_id = st.text_input("National ID")
 
-           has_dob = st.checkbox("Add Date of Birth")
-
-           if has_dob:
+            if has_dob:
                 date_of_birth = st.date_input(
                     "Date of Birth",
                     value=date.today(),
@@ -530,19 +532,14 @@ elif page == "Patient Management":
 
                             new_patient = {
                                 "name": name.strip(),
-
                                 "national_id": national_id.strip(),
-
-                                new_patient = {
-                                    "name": name.strip(),
-                                    "national_id": national_id.strip(),
-                                    "date_of_birth": (
-                                        date_of_birth.isoformat()
-                                        if date_of_birth else None
-                                    ),
-                                    "phone": phone.strip() or None,
-                                    "address": address.strip() or None
-                                }
+                                "date_of_birth": (
+                                    date_of_birth.isoformat()
+                                    if date_of_birth else None
+                                ),
+                                "phone": phone.strip() or None,
+                                "address": address.strip() or None
+                            }
                             
 
                             # Insert patient into Supabase
