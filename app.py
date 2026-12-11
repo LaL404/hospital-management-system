@@ -174,6 +174,8 @@ with st.sidebar:
 # Main dashboard
 if page == "Dashboard":
 
+    db = st.session_state.auth_client
+
     st.markdown(
         '<div class="main-title">Hospital Dashboard</div>',
         unsafe_allow_html=True
@@ -184,214 +186,123 @@ if page == "Dashboard":
         unsafe_allow_html=True
     )
 
-    st.write("")
+    try:
+        # Retrieve dashboard counts from Supabase
+        patients_count = db.table("patient").select(
+            "*", count="exact", head=True
+        ).execute().count
 
-    # KPI Cards
-    col1, col2, col3, col4 = st.columns(4)
+        doctors_count = db.table("doctor").select(
+            "*", count="exact", head=True
+        ).execute().count
 
-    metrics = [
-        ("Total Patients", "10", "👥"),
-        ("Total Doctors", "10", "👨‍⚕️"),
-        ("Total Nurses", "10", "🩺"),
-        ("Total Appointments", "10", "📅")
-    ]
+        nurses_count = db.table("nurse").select(
+            "*", count="exact", head=True
+        ).execute().count
 
-    for col, (title, value, icon) in zip(
-        [col1, col2, col3, col4], metrics
-    ):
-        with col:
-            st.markdown(f"""
-                <div class="metric-card">
-                    <div class="metric-title">{icon} {title}</div>
-                    <div class="metric-value">{value}</div>
-                </div>
-            """, unsafe_allow_html=True)
+        appointments_count = db.table("appointment").select(
+            "*", count="exact", head=True
+        ).execute().count
 
-    st.write("")
-    st.write("")
+        st.write("")
 
-    # Dashboard content
-    left, right = st.columns([1.5, 1])
+        # KPI Cards
+        col1, col2, col3, col4 = st.columns(4)
 
-    with left:
-        st.markdown(
-            '<div class="section-title">Recent Appointments</div>',
-            unsafe_allow_html=True
-        )
-
-        appointments = pd.DataFrame({
-            "Patient": [
-                "Mona Abdullah",
-                "Faisal Salem",
-                "Noura Ibrahim",
-                "Khalid Saad",
-                "Reem Adel"
-            ],
-            "Doctor": [
-                "Dr. Mona Salem",
-                "Dr. Faisal Ibrahim",
-                "Dr. Reem Abdullah",
-                "Dr. Khalid Saad",
-                "Dr. Noura Adel"
-            ],
-            "Status": [
-                "Scheduled",
-                "Scheduled",
-                "Scheduled",
-                "Scheduled",
-                "Scheduled"
-            ]
-        })
-
-        st.dataframe(
-            appointments,
-            use_container_width=True,
-            hide_index=True
-        )
-
-    with right:
-        st.markdown(
-            '<div class="section-title">Appointment Overview</div>',
-            unsafe_allow_html=True
-        )
-
-        status_data = pd.DataFrame({
-            "Status": ["Completed", "Scheduled", "Cancelled"],
-            "Appointments": [3, 6, 1]
-        })
-
-        st.bar_chart(
-            status_data.set_index("Status"),
-            use_container_width=True
-        )
-
-    st.divider()
-
-    st.caption(
-        "Hospital Management System | Dashboard Preview"
-    )
-
-
-# Patient Management
-elif page == "Patient Management":
-
-    st.markdown(
-        '<div class="main-title">Patient Management</div>',
-        unsafe_allow_html=True
-    )
-
-    st.write("Manage hospital patients and their information.")
-
-    # Initialize sample patient data
-    if "patients" not in st.session_state:
-        st.session_state.patients = [
-            {"Patient ID": 1, "Name": "Ahmed Ali", "National ID": ""},
-            {"Patient ID": 2, "Name": "Sara Hassan", "National ID": ""},
-            {"Patient ID": 3, "Name": "Omar Khalid", "National ID": ""},
-            {"Patient ID": 4, "Name": "Mona Abdullah", "National ID": ""},
-            {"Patient ID": 5, "Name": "Faisal Salem", "National ID": ""},
-            {"Patient ID": 6, "Name": "Noura Ibrahim", "National ID": ""},
-            {"Patient ID": 7, "Name": "Khalid Saad", "National ID": ""},
-            {"Patient ID": 8, "Name": "Reem Adel", "National ID": ""},
-            {"Patient ID": 9, "Name": "Yousef Majed", "National ID": ""},
-            {"Patient ID": 10, "Name": "Lina Fahad", "National ID": ""}
+        metrics = [
+            ("Total Patients", patients_count, "👥"),
+            ("Total Doctors", doctors_count, "👨‍⚕️"),
+            ("Total Nurses", nurses_count, "🩺"),
+            ("Total Appointments", appointments_count, "📅")
         ]
 
-    # Add Patient button
-    if st.button("➕ Add New Patient", type="primary"):
-        st.session_state.show_patient_form = True
+        for col, (title, value, icon) in zip(
+            [col1, col2, col3, col4], metrics
+        ):
+            with col:
+                st.markdown(f"""
+                    <div class="metric-card">
+                        <div class="metric-title">{icon} {title}</div>
+                        <div class="metric-value">{value or 0}</div>
+                    </div>
+                """, unsafe_allow_html=True)
 
-    # Add Patient form
-    if st.session_state.get("show_patient_form", False):
+        st.write("")
+        st.write("")
 
-        st.subheader("Register New Patient")
+        # Dashboard content
+        left, right = st.columns([1.5, 1])
 
-        with st.form("patient_form"):
-
-            name = st.text_input("Patient Name")
-            national_id = st.text_input("National ID")
-            date_of_birth = st.date_input(
-                "Date of Birth",
-                value=None
+        with left:
+            st.markdown(
+                '<div class="section-title">Recent Appointments</div>',
+                unsafe_allow_html=True
             )
-            phone = st.text_input("Phone Number")
-            address = st.text_area("Address")
 
-            submitted = st.form_submit_button("Save Patient")
-
-            if submitted:
-
-                if not name or not national_id:
-                    st.error("Patient Name and National ID are required.")
-
-                elif any(
-                    p["National ID"] == national_id
-                    for p in st.session_state.patients
-                ):
-                    st.error("This National ID already exists.")
-
-                else:
-                    new_patient = {
-                        "Patient ID": max(
-                            p["Patient ID"]
-                            for p in st.session_state.patients
-                        ) + 1,
-                        "Name": name,
-                        "National ID": national_id,
-                        "Date of Birth": str(date_of_birth),
-                        "Phone": phone,
-                        "Address": address
-                    }
-
-                    st.session_state.patients.append(new_patient)
-                    st.session_state.show_patient_form = False
-
-                    st.success("Patient added successfully!")
-                    st.rerun()
-
-    st.divider()
-
-    # Search patients
-    st.subheader("Patient List")
-
-    search = st.text_input(
-        "🔍 Search by Patient Name or National ID",
-        placeholder="Enter patient name or National ID..."
-    )
-
-    patients_df = pd.DataFrame(st.session_state.patients)
-
-    if search:
-        patients_df = patients_df[
-            patients_df["Name"].str.contains(
-                search, case=False, na=False
+            appointments_response = (
+                db.table("appointment")
+                .select(
+                    "appointment_id, appointment_date, status, "
+                    "patient(name), doctor(name)"
+                )
+                .order("appointment_date", desc=True)
+                .limit(5)
+                .execute()
             )
-            |
-            patients_df["National ID"].str.contains(
-                search, case=False, na=False
+
+            appointments = []
+
+            for item in appointments_response.data:
+                appointments.append({
+                    "Patient": item["patient"]["name"],
+                    "Doctor": item["doctor"]["name"],
+                    "Date": item["appointment_date"],
+                    "Status": item["status"]
+                })
+
+            st.dataframe(
+                pd.DataFrame(appointments),
+                use_container_width=True,
+                hide_index=True
             )
-        ]
 
-    st.dataframe(
-        patients_df,
-        use_container_width=True,
-        hide_index=True
-    )
+        with right:
+            st.markdown(
+                '<div class="section-title">Appointment Overview</div>',
+                unsafe_allow_html=True
+            )
 
-    st.caption(
-        f"Total patients displayed: {len(patients_df)}"
-    )
+            all_appointments = (
+                db.table("appointment")
+                .select("status")
+                .execute()
+            )
 
+            status_data = pd.DataFrame(all_appointments.data)
 
-# Other modules - temporary placeholders
-else:
-    st.markdown(
-        f'<div class="main-title">{page}</div>',
-        unsafe_allow_html=True
-    )
+            if not status_data.empty:
+                status_counts = (
+                    status_data["status"]
+                    .value_counts()
+                    .reset_index()
+                )
 
-    st.write("")
+                status_counts.columns = [
+                    "Status", "Appointments"
+                ]
 
-    st.info(
-        f"The {page} module will be implemented in the next development stage."
-    )
+                st.bar_chart(
+                    status_counts.set_index("Status"),
+                    use_container_width=True
+                )
+            else:
+                st.info("No appointments available.")
+
+        st.divider()
+
+        st.caption(
+            "Hospital Management System | Live Database Dashboard"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load dashboard data: {e}")
