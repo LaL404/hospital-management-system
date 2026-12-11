@@ -150,7 +150,146 @@ with st.sidebar:
         "Select Module",
         [
             "Dashboard",
-            "Patient Management",
+            # Patient Management
+elif page == "Patient Management":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Patient Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("Manage hospital patients and their information.")
+
+    # Add Patient button
+    if st.button("➕ Add New Patient", type="primary"):
+        st.session_state.show_patient_form = not st.session_state.get(
+            "show_patient_form", False
+        )
+
+    # Add Patient form
+    if st.session_state.get("show_patient_form", False):
+
+        st.subheader("Register New Patient")
+
+        with st.form("patient_form"):
+
+            name = st.text_input("Patient Name")
+            national_id = st.text_input("National ID")
+
+            has_dob = st.checkbox("Add Date of Birth")
+            date_of_birth = None
+
+            if has_dob:
+                date_of_birth = st.date_input("Date of Birth")
+
+            phone = st.text_input("Phone Number")
+            address = st.text_area("Address")
+
+            submitted = st.form_submit_button("Save Patient")
+
+            if submitted:
+
+                if not name.strip() or not national_id.strip():
+                    st.error(
+                        "Patient Name and National ID are required."
+                    )
+
+                else:
+                    try:
+                        # Check whether National ID already exists
+                        existing = (
+                            db.table("patient")
+                            .select("patient_id")
+                            .eq("national_id", national_id.strip())
+                            .execute()
+                        )
+
+                        if existing.data:
+                            st.error(
+                                "This National ID already exists."
+                            )
+
+                        else:
+                            new_patient = {
+                                "name": name.strip(),
+                                "national_id": national_id.strip(),
+                                "date_of_birth": (
+                                    str(date_of_birth)
+                                    if date_of_birth else None
+                                ),
+                                "phone": phone.strip() or None,
+                                "address": address.strip() or None
+                            }
+
+                            db.table("patient").insert(
+                                new_patient
+                            ).execute()
+
+                            st.success(
+                                "Patient added successfully!"
+                            )
+
+                            st.session_state.show_patient_form = False
+                            st.rerun()
+
+                    except Exception as e:
+                        st.error(f"Unable to add patient: {e}")
+
+    st.divider()
+
+    # Patient List
+    st.subheader("Patient List")
+
+    search = st.text_input(
+        "🔍 Search by Patient Name or National ID",
+        placeholder="Enter patient name or National ID..."
+    )
+
+    try:
+        # Retrieve patients from Supabase
+        response = (
+            db.table("patient")
+            .select(
+                "patient_id, name, national_id, "
+                "date_of_birth, phone, address"
+            )
+            .order("patient_id")
+            .execute()
+        )
+
+        patients_df = pd.DataFrame(response.data)
+
+        # Search patients
+        if not patients_df.empty and search:
+
+            patients_df = patients_df[
+                patients_df["name"].str.contains(
+                    search, case=False, na=False
+                )
+                |
+                patients_df["national_id"].str.contains(
+                    search, case=False, na=False
+                )
+            ]
+
+        if patients_df.empty:
+            st.info("No patients found.")
+
+        else:
+            st.dataframe(
+                patients_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        st.caption(
+            f"Total patients displayed: {len(patients_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load patients: {e}")
             "Doctor Management",
             "Nurse Management",
             "Appointment Management",
