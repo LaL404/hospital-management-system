@@ -4,23 +4,11 @@ from supabase import create_client
 url = st.secrets.get("SUPABASE_URL", "")
 key = st.secrets.get("SUPABASE_KEY", "")
 
-st.write("URL:", url)
-st.write("Key prefix:", key[:15] if key else "MISSING")
-st.write("Key length:", len(key))
-
 @st.cache_resource
 def init_supabase():
     return create_client(url, key)
 
 supabase = init_supabase()
-
-try:
-    response = supabase.table("department").select("*").execute()
-    st.success("Connected to Supabase successfully!")
-    st.write("Departments:", response.data)
-except Exception as e:
-    st.error(f"Connection failed: {e}")
-    
 
 # Page configuration
 st.set_page_config(
