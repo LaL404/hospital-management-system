@@ -99,7 +99,7 @@ if not st.session_state.authenticated:
             if not username or not password:
                 st.error("Please enter your username and password.")
 
-            else:
+       else:
         try:
             # Convert username to its internal Auth identifier
             login_email = f"{username.strip().lower()}@hms.com"
