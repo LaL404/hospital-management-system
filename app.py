@@ -68,7 +68,72 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# Authentication
+if "authenticated" not in st.session_state:
+    st.session_state.authenticated = False
 
+if not st.session_state.authenticated:
+
+    st.markdown(
+        '<div class="main-title">Hospital Management System</div>',
+        unsafe_allow_html=True
+    )
+
+    st.subheader("Login")
+
+    with st.form("login_form"):
+
+        username = st.text_input("Username")
+        password = st.text_input(
+            "Password",
+            type="password"
+        )
+
+        login_button = st.form_submit_button(
+            "Login",
+            use_container_width=True
+        )
+
+        if login_button:
+
+            if not username or not password:
+                st.error("Please enter your username and password.")
+
+            else:
+                try:
+                    # Convert username to its internal Auth identifier
+                    login_email = f"{username.strip().lower()}@hms.com"
+
+                    # Authenticate with Supabase
+                    auth_response = supabase.auth.sign_in_with_password({
+                        "email": login_email,
+                        "password": password
+                    })
+
+                    auth_user_id = str(auth_response.user.id)
+
+                    # Retrieve the user's own system account
+                    profile = (
+                        supabase.table("system_user")
+                        .select("user_id, username, role_id, account_status")
+                        .eq("auth_user_id", auth_user_id)
+                        .single()
+                        .execute()
+                    )
+
+                    if profile.data["account_status"] != "Active":
+                        supabase.auth.sign_out()
+                        st.error("Your account is inactive.")
+
+                    else:
+                        st.session_state.authenticated = True
+                        st.session_state.user_profile = profile.data
+                        st.rerun()
+
+                except Exception:
+                    st.error("Invalid username or password.")
+
+    st.stop()
 # Sidebar
 with st.sidebar:
     st.markdown("## 🏥 HMS")
