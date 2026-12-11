@@ -8,6 +8,13 @@ def init_supabase():
 
 supabase = init_supabase()
 
+try:
+    response = supabase.table("department").select("*").execute()
+    st.success("Connected to Supabase successfully!")
+    st.write("Departments:", response.data)
+except Exception as e:
+    st.error(f"Connection failed: {e}")
+    
 import streamlit as st
 import pandas as pd
 
