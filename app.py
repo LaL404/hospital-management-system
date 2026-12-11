@@ -2,16 +2,11 @@ import streamlit as st
 import pandas as pd
 from supabase import create_client
 
-url = st.secrets.get("SUPABASE_URL", "")
-key = st.secrets.get("SUPABASE_KEY", "")
 
-@st.cache_resource
-def init_supabase():
-    return create_client(url, key)
+# =========================================================
+# PAGE CONFIGURATION
+# =========================================================
 
-supabase = init_supabase()
-
-# Page configuration
 st.set_page_config(
     page_title="Hospital Management System",
     page_icon="🏥",
@@ -19,7 +14,27 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS
+
+# =========================================================
+# SUPABASE CONNECTION
+# =========================================================
+
+url = st.secrets.get("SUPABASE_URL", "")
+key = st.secrets.get("SUPABASE_KEY", "")
+
+
+@st.cache_resource
+def init_supabase():
+    return create_client(url, key)
+
+
+supabase = init_supabase()
+
+
+# =========================================================
+# CUSTOM CSS
+# =========================================================
+
 st.markdown("""
 <style>
     .stApp {
@@ -68,9 +83,14 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Authentication
+
+# =========================================================
+# AUTHENTICATION
+# =========================================================
+
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
+
 
 if not st.session_state.authenticated:
 
@@ -84,6 +104,7 @@ if not st.session_state.authenticated:
     with st.form("login_form"):
 
         username = st.text_input("Username")
+
         password = st.text_input(
             "Password",
             type="password"
@@ -96,51 +117,97 @@ if not st.session_state.authenticated:
 
         if login_button:
 
-            if not username or not password:
-                st.error("Please enter your username and password.")
+            if not username.strip() or not password:
+
+                st.error(
+                    "Please enter your username and password."
+                )
 
             else:
+
                 try:
+
                     # Convert username to its internal Auth identifier
-                    login_email = f"{username.strip().lower()}@hms.com"
+                    login_email = (
+                        f"{username.strip().lower()}@hms.com"
+                    )
 
                     # Create authentication client
                     auth_client = create_client(url, key)
 
-                    auth_response = auth_client.auth.sign_in_with_password({
-                        "email": login_email,
-                        "password": password
-                    })
+                    # Authenticate user
+                    auth_response = (
+                        auth_client.auth.sign_in_with_password({
+                            "email": login_email,
+                            "password": password
+                        })
+                    )
 
-                    auth_user_id = str(auth_response.user.id)
+                    auth_user_id = str(
+                        auth_response.user.id
+                    )
 
-                    # Retrieve the user's system account
+                    # Retrieve system user profile
                     profile = (
                         auth_client.table("system_user")
-                        .select("user_id, username, role_id, account_status")
+                        .select(
+                            "user_id, username, role_id, account_status"
+                        )
                         .eq("auth_user_id", auth_user_id)
                         .single()
                         .execute()
                     )
 
                     if profile.data["account_status"] != "Active":
+
                         auth_client.auth.sign_out()
-                        st.error("Your account is inactive.")
+
+                        st.error(
+                            "Your account is inactive."
+                        )
 
                     else:
+
                         st.session_state.authenticated = True
+
                         st.session_state.auth_client = auth_client
+
                         st.session_state.user_profile = profile.data
+
                         st.rerun()
 
                 except Exception as e:
+
                     st.error(f"Login failed: {e}")
 
     st.stop()
-# Sidebar
+
+
+# =========================================================
+# AUTHENTICATED DATABASE CLIENT
+# =========================================================
+
+db = st.session_state.auth_client
+
+
+# =========================================================
+# SIDEBAR NAVIGATION
+# =========================================================
+
 with st.sidebar:
+
     st.markdown("## 🏥 HMS")
+
     st.caption("Hospital Management System")
+
+    st.divider()
+
+    # Display logged-in user
+    user_profile = st.session_state.user_profile
+
+    st.markdown(
+        f"**Welcome, {user_profile['username']}**"
+    )
 
     st.divider()
 
@@ -150,146 +217,7 @@ with st.sidebar:
         "Select Module",
         [
             "Dashboard",
-            # Patient Management
-elif page == "Patient Management":
-
-    db = st.session_state.auth_client
-
-    st.markdown(
-        '<div class="main-title">Patient Management</div>',
-        unsafe_allow_html=True
-    )
-
-    st.write("Manage hospital patients and their information.")
-
-    # Add Patient button
-    if st.button("➕ Add New Patient", type="primary"):
-        st.session_state.show_patient_form = not st.session_state.get(
-            "show_patient_form", False
-        )
-
-    # Add Patient form
-    if st.session_state.get("show_patient_form", False):
-
-        st.subheader("Register New Patient")
-
-        with st.form("patient_form"):
-
-            name = st.text_input("Patient Name")
-            national_id = st.text_input("National ID")
-
-            has_dob = st.checkbox("Add Date of Birth")
-            date_of_birth = None
-
-            if has_dob:
-                date_of_birth = st.date_input("Date of Birth")
-
-            phone = st.text_input("Phone Number")
-            address = st.text_area("Address")
-
-            submitted = st.form_submit_button("Save Patient")
-
-            if submitted:
-
-                if not name.strip() or not national_id.strip():
-                    st.error(
-                        "Patient Name and National ID are required."
-                    )
-
-                else:
-                    try:
-                        # Check whether National ID already exists
-                        existing = (
-                            db.table("patient")
-                            .select("patient_id")
-                            .eq("national_id", national_id.strip())
-                            .execute()
-                        )
-
-                        if existing.data:
-                            st.error(
-                                "This National ID already exists."
-                            )
-
-                        else:
-                            new_patient = {
-                                "name": name.strip(),
-                                "national_id": national_id.strip(),
-                                "date_of_birth": (
-                                    str(date_of_birth)
-                                    if date_of_birth else None
-                                ),
-                                "phone": phone.strip() or None,
-                                "address": address.strip() or None
-                            }
-
-                            db.table("patient").insert(
-                                new_patient
-                            ).execute()
-
-                            st.success(
-                                "Patient added successfully!"
-                            )
-
-                            st.session_state.show_patient_form = False
-                            st.rerun()
-
-                    except Exception as e:
-                        st.error(f"Unable to add patient: {e}")
-
-    st.divider()
-
-    # Patient List
-    st.subheader("Patient List")
-
-    search = st.text_input(
-        "🔍 Search by Patient Name or National ID",
-        placeholder="Enter patient name or National ID..."
-    )
-
-    try:
-        # Retrieve patients from Supabase
-        response = (
-            db.table("patient")
-            .select(
-                "patient_id, name, national_id, "
-                "date_of_birth, phone, address"
-            )
-            .order("patient_id")
-            .execute()
-        )
-
-        patients_df = pd.DataFrame(response.data)
-
-        # Search patients
-        if not patients_df.empty and search:
-
-            patients_df = patients_df[
-                patients_df["name"].str.contains(
-                    search, case=False, na=False
-                )
-                |
-                patients_df["national_id"].str.contains(
-                    search, case=False, na=False
-                )
-            ]
-
-        if patients_df.empty:
-            st.info("No patients found.")
-
-        else:
-            st.dataframe(
-                patients_df,
-                use_container_width=True,
-                hide_index=True
-            )
-
-        st.caption(
-            f"Total patients displayed: {len(patients_df)}"
-        )
-
-    except Exception as e:
-        st.error(f"Unable to load patients: {e}")
+            "Patient Management",
             "Doctor Management",
             "Nurse Management",
             "Appointment Management",
@@ -306,14 +234,31 @@ elif page == "Patient Management":
 
     st.divider()
 
+    if st.button("Logout", use_container_width=True):
+
+        try:
+            db.auth.sign_out()
+        except Exception:
+            pass
+
+        st.session_state.authenticated = False
+
+        st.session_state.pop("auth_client", None)
+
+        st.session_state.pop("user_profile", None)
+
+        st.rerun()
+
     st.caption("Hospital Management System")
+
     st.caption("Academic Project")
 
 
-# Main dashboard
-if page == "Dashboard":
+# =========================================================
+# DASHBOARD
+# =========================================================
 
-    db = st.session_state.auth_client
+if page == "Dashboard":
 
     st.markdown(
         '<div class="main-title">Hospital Dashboard</div>',
@@ -321,31 +266,48 @@ if page == "Dashboard":
     )
 
     st.markdown(
-        '<div class="subtitle">Welcome to the Hospital Management System</div>',
+        '<div class="subtitle">'
+        'Welcome to the Hospital Management System'
+        '</div>',
         unsafe_allow_html=True
     )
 
     try:
+
         # Retrieve dashboard counts from Supabase
-        patients_count = db.table("patient").select(
-            "*", count="exact", head=True
-        ).execute().count
 
-        doctors_count = db.table("doctor").select(
-            "*", count="exact", head=True
-        ).execute().count
+        patients_count = (
+            db.table("patient")
+            .select("*", count="exact", head=True)
+            .execute()
+            .count
+        )
 
-        nurses_count = db.table("nurse").select(
-            "*", count="exact", head=True
-        ).execute().count
+        doctors_count = (
+            db.table("doctor")
+            .select("*", count="exact", head=True)
+            .execute()
+            .count
+        )
 
-        appointments_count = db.table("appointment").select(
-            "*", count="exact", head=True
-        ).execute().count
+        nurses_count = (
+            db.table("nurse")
+            .select("*", count="exact", head=True)
+            .execute()
+            .count
+        )
+
+        appointments_count = (
+            db.table("appointment")
+            .select("*", count="exact", head=True)
+            .execute()
+            .count
+        )
+
+        # KPI Cards
 
         st.write("")
 
-        # KPI Cards
         col1, col2, col3, col4 = st.columns(4)
 
         metrics = [
@@ -356,13 +318,21 @@ if page == "Dashboard":
         ]
 
         for col, (title, value, icon) in zip(
-            [col1, col2, col3, col4], metrics
+            [col1, col2, col3, col4],
+            metrics
         ):
+
             with col:
+
                 st.markdown(f"""
                     <div class="metric-card">
-                        <div class="metric-title">{icon} {title}</div>
-                        <div class="metric-value">{value or 0}</div>
+                        <div class="metric-title">
+                            {icon} {title}
+                        </div>
+
+                        <div class="metric-value">
+                            {value or 0}
+                        </div>
                     </div>
                 """, unsafe_allow_html=True)
 
@@ -370,11 +340,17 @@ if page == "Dashboard":
         st.write("")
 
         # Dashboard content
+
         left, right = st.columns([1.5, 1])
 
+        # Recent Appointments
+
         with left:
+
             st.markdown(
-                '<div class="section-title">Recent Appointments</div>',
+                '<div class="section-title">'
+                'Recent Appointments'
+                '</div>',
                 unsafe_allow_html=True
             )
 
@@ -392,6 +368,7 @@ if page == "Dashboard":
             appointments = []
 
             for item in appointments_response.data:
+
                 appointments.append({
                     "Patient": item["patient"]["name"],
                     "Doctor": item["doctor"]["name"],
@@ -405,9 +382,14 @@ if page == "Dashboard":
                 hide_index=True
             )
 
+        # Appointment Overview
+
         with right:
+
             st.markdown(
-                '<div class="section-title">Appointment Overview</div>',
+                '<div class="section-title">'
+                'Appointment Overview'
+                '</div>',
                 unsafe_allow_html=True
             )
 
@@ -417,9 +399,12 @@ if page == "Dashboard":
                 .execute()
             )
 
-            status_data = pd.DataFrame(all_appointments.data)
+            status_data = pd.DataFrame(
+                all_appointments.data
+            )
 
             if not status_data.empty:
+
                 status_counts = (
                     status_data["status"]
                     .value_counts()
@@ -427,14 +412,17 @@ if page == "Dashboard":
                 )
 
                 status_counts.columns = [
-                    "Status", "Appointments"
+                    "Status",
+                    "Appointments"
                 ]
 
                 st.bar_chart(
                     status_counts.set_index("Status"),
                     use_container_width=True
                 )
+
             else:
+
                 st.info("No appointments available.")
 
         st.divider()
@@ -444,4 +432,235 @@ if page == "Dashboard":
         )
 
     except Exception as e:
-        st.error(f"Unable to load dashboard data: {e}")
+
+        st.error(
+            f"Unable to load dashboard data: {e}"
+        )
+
+
+# =========================================================
+# PATIENT MANAGEMENT
+# =========================================================
+
+elif page == "Patient Management":
+
+    st.markdown(
+        '<div class="main-title">Patient Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write(
+        "Manage hospital patients and their information."
+    )
+
+    # Add Patient Button
+
+    if st.button("➕ Add New Patient", type="primary"):
+
+        st.session_state.show_patient_form = not (
+            st.session_state.get(
+                "show_patient_form",
+                False
+            )
+        )
+
+    # Add Patient Form
+
+    if st.session_state.get("show_patient_form", False):
+
+        st.subheader("Register New Patient")
+
+        with st.form("patient_form"):
+
+            name = st.text_input("Patient Name")
+
+            national_id = st.text_input("National ID")
+
+            has_dob = st.checkbox("Add Date of Birth")
+
+            date_of_birth = None
+
+            if has_dob:
+
+                date_of_birth = st.date_input(
+                    "Date of Birth"
+                )
+
+            phone = st.text_input("Phone Number")
+
+            address = st.text_area("Address")
+
+            submitted = st.form_submit_button(
+                "Save Patient"
+            )
+
+            if submitted:
+
+                if not name.strip() or not national_id.strip():
+
+                    st.error(
+                        "Patient Name and National ID are required."
+                    )
+
+                else:
+
+                    try:
+
+                        # Check duplicate National ID
+
+                        existing = (
+                            db.table("patient")
+                            .select("patient_id")
+                            .eq(
+                                "national_id",
+                                national_id.strip()
+                            )
+                            .execute()
+                        )
+
+                        if existing.data:
+
+                            st.error(
+                                "This National ID already exists."
+                            )
+
+                        else:
+
+                            # Prepare patient data
+
+                            new_patient = {
+                                "name": name.strip(),
+
+                                "national_id": national_id.strip(),
+
+                                "date_of_birth": (
+                                    str(date_of_birth)
+                                    if date_of_birth
+                                    else None
+                                ),
+
+                                "phone": phone.strip() or None,
+
+                                "address": address.strip() or None
+                            }
+
+                            # Insert patient into Supabase
+
+                            db.table("patient").insert(
+                                new_patient
+                            ).execute()
+
+                            st.success(
+                                "Patient added successfully!"
+                            )
+
+                            st.session_state.show_patient_form = False
+
+                            st.rerun()
+
+                    except Exception as e:
+
+                        st.error(
+                            f"Unable to add patient: {e}"
+                        )
+
+    st.divider()
+
+    # Patient List
+
+    st.subheader("Patient List")
+
+    search = st.text_input(
+        "🔍 Search by Patient Name or National ID",
+        placeholder="Enter patient name or National ID..."
+    )
+
+    try:
+
+        # Retrieve patients from Supabase
+
+        response = (
+            db.table("patient")
+            .select(
+                "patient_id, name, national_id, "
+                "date_of_birth, phone, address"
+            )
+            .order("patient_id")
+            .execute()
+        )
+
+        patients_df = pd.DataFrame(
+            response.data
+        )
+
+        # Search patients
+
+        if not patients_df.empty and search:
+
+            patients_df = patients_df[
+                patients_df["name"].str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+                |
+                patients_df["national_id"].str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ]
+
+        if patients_df.empty:
+
+            st.info("No patients found.")
+
+        else:
+
+            # Display user-friendly column names
+
+            patients_df = patients_df.rename(
+                columns={
+                    "patient_id": "Patient ID",
+                    "name": "Patient Name",
+                    "national_id": "National ID",
+                    "date_of_birth": "Date of Birth",
+                    "phone": "Phone",
+                    "address": "Address"
+                }
+            )
+
+            st.dataframe(
+                patients_df,
+                use_container_width=True,
+                hide_index=True
+            )
+
+        st.caption(
+            f"Total patients displayed: {len(patients_df)}"
+        )
+
+    except Exception as e:
+
+        st.error(
+            f"Unable to load patients: {e}"
+        )
+
+
+# =========================================================
+# OTHER MODULES - TO BE IMPLEMENTED
+# =========================================================
+
+else:
+
+    st.markdown(
+        f'<div class="main-title">{page}</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    st.info(
+        f"The {page} module will be implemented "
+        "in the next development stage."
+    )
