@@ -731,7 +731,7 @@ elif page == "Doctor Management":
 # =========================================================
 # Nurse Management
 # =========================================================
-# Nurse Management
+
 elif page == "Nurse Management":
 
     db = st.session_state.auth_client
@@ -810,6 +810,172 @@ elif page == "Nurse Management":
 
     except Exception as e:
         st.error(f"Unable to load nurse data: {e}")
+# =========================================================
+# Appointment Management
+# =========================================================
+
+elif page == "Appointment Management":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Appointment Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search hospital appointments.")
+
+    try:
+        response = (
+            db.table("appointment")
+            .select(
+                "appointment_id, appointment_date, appointment_time, "
+                "status, patient(name), doctor(name)"
+            )
+            .order("appointment_date", desc=True)
+            .execute()
+        )
+
+        appointments = []
+
+        for item in response.data:
+            patient = item.get("patient")
+            doctor = item.get("doctor")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            if isinstance(doctor, list):
+                doctor_name = doctor[0]["name"] if doctor else ""
+            else:
+                doctor_name = doctor.get("name", "") if doctor else ""
+
+            appointments.append({
+                "Appointment ID": item["appointment_id"],
+                "Patient": patient_name,
+                "Doctor": doctor_name,
+                "Date": item["appointment_date"],
+                "Time": item["appointment_time"],
+                "Status": item["status"]
+            })
+
+        appointments_df = pd.DataFrame(appointments)
+
+        st.divider()
+        st.subheader("Appointment List")
+
+        search = st.text_input(
+            "🔍 Search by Patient, Doctor or Status",
+            placeholder="Enter search term..."
+        )
+
+        if search and not appointments_df.empty:
+            mask = appointments_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            appointments_df = appointments_df[mask]
+
+        st.dataframe(
+            appointments_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total appointments displayed: {len(appointments_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load appointment data: {e}")
+# =========================================================
+# Medical Management
+# =========================================================      
+# Medical Records
+elif page == "Medical Records":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Medical Records</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search patient medical records.")
+
+    try:
+        response = (
+            db.table("medical_record")
+            .select(
+                "record_id, diagnosis, notes, patient(name), doctor(name)"
+            )
+            .order("record_id")
+            .execute()
+        )
+
+        records = []
+
+        for item in response.data:
+            patient = item.get("patient")
+            doctor = item.get("doctor")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            if isinstance(doctor, list):
+                doctor_name = doctor[0]["name"] if doctor else ""
+            else:
+                doctor_name = doctor.get("name", "") if doctor else ""
+
+            records.append({
+                "Record ID": item["record_id"],
+                "Patient": patient_name,
+                "Doctor": doctor_name,
+                "Diagnosis": item["diagnosis"],
+                "Notes": item["notes"]
+            })
+
+        records_df = pd.DataFrame(records)
+
+        st.divider()
+        st.subheader("Medical Records List")
+
+        search = st.text_input(
+            "🔍 Search by Patient, Doctor or Diagnosis",
+            placeholder="Enter search term..."
+        )
+
+        if search and not records_df.empty:
+            mask = records_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            records_df = records_df[mask]
+
+        st.dataframe(
+            records_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total records displayed: {len(records_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load medical records: {e}")
 else:
 
     st.markdown(
