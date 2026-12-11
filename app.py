@@ -100,61 +100,41 @@ if not st.session_state.authenticated:
                 st.error("Please enter your username and password.")
 
             else:
-                try:
-                    # Convert username to its internal Auth identifier
-                    login_email = f"{username.strip().lower()}@hms.com"
+                      try:
+            # Convert username to its internal Auth identifier
+            login_email = f"{username.strip().lower()}@hms.com"
 
-              # Create a separate client for this Streamlit session
-auth_client = create_client(url, key)
+            # Create a separate client for this Streamlit session
+            auth_client = create_client(url, key)
 
-auth_response = auth_client.auth.sign_in_with_password({
-    "email": login_email,
-    "password": password
-})
+            auth_response = auth_client.auth.sign_in_with_password({
+                "email": login_email,
+                "password": password
+            })
 
-auth_user_id = str(auth_response.user.id)
+            auth_user_id = str(auth_response.user.id)
 
-# Retrieve the user's own system account
-profile = (
-    auth_client.table("system_user")
-    .select("user_id, username, role_id, account_status")
-    .eq("auth_user_id", auth_user_id)
-    .single()
-    .execute()
-)
+            # Retrieve the user's system account
+            profile = (
+                auth_client.table("system_user")
+                .select("user_id, username, role_id, account_status")
+                .eq("auth_user_id", auth_user_id)
+                .single()
+                .execute()
+            )
 
-if profile.data["account_status"] != "Active":
-    auth_client.auth.sign_out()
-    st.error("Your account is inactive.")
+            if profile.data["account_status"] != "Active":
+                auth_client.auth.sign_out()
+                st.error("Your account is inactive.")
 
-else:
-    st.session_state.authenticated = True
-    st.session_state.auth_client = auth_client
-    st.session_state.user_profile = profile.data
-    st.rerun()
+            else:
+                st.session_state.authenticated = True
+                st.session_state.auth_client = auth_client
+                st.session_state.user_profile = profile.data
+                st.rerun()
 
-                    auth_user_id = str(auth_response.user.id)
-
-                    # Retrieve the user's own system account
-                    profile = (
-                        supabase.table("system_user")
-                        .select("user_id, username, role_id, account_status")
-                        .eq("auth_user_id", auth_user_id)
-                        .single()
-                        .execute()
-                    )
-
-                    if profile.data["account_status"] != "Active":
-                        supabase.auth.sign_out()
-                        st.error("Your account is inactive.")
-
-                    else:
-                        st.session_state.authenticated = True
-                        st.session_state.user_profile = profile.data
-                        st.rerun()
-
-                except Exception:
-                    st.error("Invalid username or password.")
+        except Exception as e:
+            st.error(f"Login failed: {e}")
 
     st.stop()
 # Sidebar
