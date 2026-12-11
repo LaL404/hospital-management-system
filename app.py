@@ -976,6 +976,170 @@ elif page == "Medical Records":
 
     except Exception as e:
         st.error(f"Unable to load medical records: {e}")
+# =========================================================
+# Laboratory
+# =========================================================
+
+elif page == "Laboratory":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Laboratory Services</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search laboratory test results.")
+
+    try:
+        response = (
+            db.table("laboratory")
+            .select(
+                "lab_id, test_type, test_date, result, "
+                "medical_record(record_id, patient(name))"
+            )
+            .order("test_date", desc=True)
+            .execute()
+        )
+
+        lab_records = []
+
+        for item in response.data:
+            medical_record = item.get("medical_record")
+
+            if isinstance(medical_record, list):
+                medical_record = medical_record[0] if medical_record else {}
+
+            medical_record = medical_record or {}
+            patient = medical_record.get("patient")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            lab_records.append({
+                "Lab ID": item["lab_id"],
+                "Patient": patient_name,
+                "Test Type": item["test_type"],
+                "Test Date": item["test_date"],
+                "Result": item["result"]
+            })
+
+        lab_df = pd.DataFrame(lab_records)
+
+        st.divider()
+        st.subheader("Laboratory Records")
+
+        search = st.text_input(
+            "🔍 Search by Patient or Test Type",
+            placeholder="Enter search term..."
+        )
+
+        if search and not lab_df.empty:
+            mask = lab_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            lab_df = lab_df[mask]
+
+        st.dataframe(
+            lab_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(f"Total records displayed: {len(lab_df)}")
+
+    except Exception as e:
+        st.error(f"Unable to load laboratory data: {e}")
+# =========================================================
+# Prescriptions
+# =========================================================
+
+elif page == "Prescriptions":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Prescription Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search patient prescriptions.")
+
+    try:
+        response = (
+            db.table("prescription")
+            .select(
+                "prescription_id, medication, dosage, duration, "
+                "medical_record(record_id, patient(name))"
+            )
+            .order("prescription_id")
+            .execute()
+        )
+
+        prescription_records = []
+
+        for item in response.data:
+            medical_record = item.get("medical_record")
+
+            if isinstance(medical_record, list):
+                medical_record = medical_record[0] if medical_record else {}
+
+            medical_record = medical_record or {}
+            patient = medical_record.get("patient")
+
+            if isinstance(patient, list):
+                patient_name = patient[0]["name"] if patient else ""
+            else:
+                patient_name = patient.get("name", "") if patient else ""
+
+            prescription_records.append({
+                "Prescription ID": item["prescription_id"],
+                "Patient": patient_name,
+                "Medication": item["medication"],
+                "Dosage": item["dosage"],
+                "Duration": item["duration"]
+            })
+
+        prescriptions_df = pd.DataFrame(prescription_records)
+
+        st.divider()
+        st.subheader("Prescription List")
+
+        search = st.text_input(
+            "🔍 Search by Patient or Medication",
+            placeholder="Enter search term..."
+        )
+
+        if search and not prescriptions_df.empty:
+            mask = prescriptions_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            prescriptions_df = prescriptions_df[mask]
+
+        st.dataframe(
+            prescriptions_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total prescriptions displayed: {len(prescriptions_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load prescription data: {e}")
 else:
 
     st.markdown(
