@@ -1,4 +1,5 @@
 import streamlit as st
+import pandas as pd
 from supabase import create_client
 
 url = st.secrets.get("SUPABASE_URL", "")
