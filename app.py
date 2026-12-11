@@ -317,21 +317,21 @@ if page == "Dashboard":
             ("Total Appointments", appointments_count, "📅")
         ]
 
-                for col, (title, value, icon) in zip(
-            [col1, col2, col3, col4],
-            metrics
-        ):
-            with col:
-                card_html = f"""
+         for col, (title, value, icon) in zip(
+                [col1, col2, col3, col4],
+                metrics
+            ):
+                with col:
+                    card_html = f"""
 <div class="metric-card">
     <div class="metric-title">{icon} {title}</div>
     <div class="metric-value">{value or 0}</div>
 </div>
 """
-                st.markdown(
-                    card_html,
-                    unsafe_allow_html=True
-                )
+                    st.markdown(
+                        card_html,
+                        unsafe_allow_html=True
+                    )
     
         st.write("")
 
