@@ -728,6 +728,88 @@ elif page == "Doctor Management":
 
     except Exception as e:
         st.error(f"Unable to load doctor data: {e}")
+# =========================================================
+# Nurse Management
+# =========================================================
+# Nurse Management
+elif page == "Nurse Management":
+
+    db = st.session_state.auth_client
+
+    st.markdown(
+        '<div class="main-title">Nurse Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("View and search hospital nurses.")
+
+    try:
+        response = (
+            db.table("nurse")
+            .select(
+                "nurse_id, name, contact_no, "
+                "department(department_name)"
+            )
+            .order("nurse_id")
+            .execute()
+        )
+
+        nurses = []
+
+        for item in response.data:
+            department = item.get("department")
+
+            if isinstance(department, list):
+                department_name = (
+                    department[0]["department_name"]
+                    if department else ""
+                )
+            else:
+                department_name = (
+                    department.get("department_name", "")
+                    if department else ""
+                )
+
+            nurses.append({
+                "Nurse ID": item["nurse_id"],
+                "Nurse Name": item["name"],
+                "Contact Number": item["contact_no"],
+                "Department": department_name
+            })
+
+        nurses_df = pd.DataFrame(nurses)
+
+        st.divider()
+        st.subheader("Nurse List")
+
+        search = st.text_input(
+            "🔍 Search by Nurse Name or Department",
+            placeholder="Enter search term..."
+        )
+
+        if search and not nurses_df.empty:
+            mask = nurses_df.astype(str).apply(
+                lambda column: column.str.contains(
+                    search,
+                    case=False,
+                    na=False
+                )
+            ).any(axis=1)
+
+            nurses_df = nurses_df[mask]
+
+        st.dataframe(
+            nurses_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        st.caption(
+            f"Total nurses displayed: {len(nurses_df)}"
+        )
+
+    except Exception as e:
+        st.error(f"Unable to load nurse data: {e}")
 else:
 
     st.markdown(
