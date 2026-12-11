@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from datetime import date
+from datetime import date, time
 from supabase import create_client
 
 
@@ -824,78 +824,274 @@ elif page == "Appointment Management":
         '<div class="main-title">Appointment Management</div>',
         unsafe_allow_html=True
     )
+    st.write("Schedule, reschedule, cancel, and view hospital appointments.")
 
-    st.write("View and search hospital appointments.")
-
+    # Load patients and doctors for the dropdown lists.
     try:
-        response = (
+        patient_response = (
+            db.table("patient")
+            .select("patient_id, name")
+            .order("name")
+            .execute()
+        )
+        doctor_response = (
+            db.table("doctor")
+            .select("doctor_id, name, specialty")
+            .order("name")
+            .execute()
+        )
+
+        patients = patient_response.data or []
+        doctors = doctor_response.data or []
+
+        patient_options = {int(row["patient_id"]): row["name"] for row in patients}
+        doctor_options = {
+            int(row["doctor_id"]): (
+                f"{row['name']} ({row.get('specialty') or 'Doctor'})"
+            )
+            for row in doctors
+        }
+
+        # ----------------------------
+        # Schedule a new appointment
+        # ----------------------------
+        st.subheader("Schedule Appointment")
+
+        if not patient_options or not doctor_options:
+            st.info("Add at least one patient and one doctor before scheduling an appointment.")
+        else:
+            with st.form("schedule_appointment_form"):
+                selected_patient = st.selectbox(
+                    "Patient", options=list(patient_options.keys()),
+                    format_func=lambda value: patient_options[value]
+                )
+                selected_doctor = st.selectbox(
+                    "Doctor", options=list(doctor_options.keys()),
+                    format_func=lambda value: doctor_options[value]
+                )
+                appointment_date = st.date_input(
+                    "Appointment Date", value=date.today(),
+                    min_value=date.today(), format="YYYY-MM-DD",
+                    key="new_appointment_date"
+                )
+                appointment_time = st.time_input(
+                    "Appointment Time", value=time(9, 0),
+                    key="new_appointment_time"
+                )
+                schedule_submitted = st.form_submit_button(
+                    "Schedule Appointment", type="primary"
+                )
+
+            if schedule_submitted:
+                try:
+                    # Prevent an active appointment for the same doctor at the same date/time.
+                    conflict_response = (
+                        db.table("appointment")
+                        .select("appointment_id, status")
+                        .eq("doctor_id", selected_doctor)
+                        .eq("appointment_date", appointment_date.isoformat())
+                        .eq("appointment_time", appointment_time.isoformat())
+                        .execute()
+                    )
+                    active_conflicts = [
+                        row for row in (conflict_response.data or [])
+                        if str(row.get("status", "")).lower() not in ("cancelled", "canceled")
+                    ]
+
+                    if active_conflicts:
+                        st.error("This doctor already has an appointment at the selected date and time.")
+                    else:
+                        new_appointment = {
+                            "patient_id": selected_patient,
+                            "doctor_id": selected_doctor,
+                            "appointment_date": appointment_date.isoformat(),
+                            "appointment_time": appointment_time.isoformat(),
+                            "status": "Scheduled"
+                        }
+                        db.table("appointment").insert(new_appointment).execute()
+                        st.success("Appointment scheduled successfully!")
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"Unable to schedule appointment: {e}")
+
+        st.divider()
+
+        # Retrieve appointments for display and appointment actions.
+        appointment_response = (
             db.table("appointment")
             .select(
-                "appointment_id, appointment_date, appointment_time, "
-                "status, patient(name), doctor(name)"
+                "appointment_id, patient_id, doctor_id, appointment_date, "
+                "appointment_time, status, patient(name), doctor(name)"
             )
             .order("appointment_date", desc=True)
             .execute()
         )
+        appointment_rows = appointment_response.data or []
 
-        appointments = []
-
-        for item in response.data:
-            patient = item.get("patient")
-            doctor = item.get("doctor")
-
-            if isinstance(patient, list):
-                patient_name = patient[0]["name"] if patient else ""
-            else:
-                patient_name = patient.get("name", "") if patient else ""
-
-            if isinstance(doctor, list):
-                doctor_name = doctor[0]["name"] if doctor else ""
-            else:
-                doctor_name = doctor.get("name", "") if doctor else ""
-
-            appointments.append({
-                "Appointment ID": item["appointment_id"],
+        appointment_display = []
+        appointment_lookup = {}
+        for item in appointment_rows:
+            patient_data = item.get("patient")
+            doctor_data = item.get("doctor")
+            if isinstance(patient_data, list):
+                patient_data = patient_data[0] if patient_data else {}
+            if isinstance(doctor_data, list):
+                doctor_data = doctor_data[0] if doctor_data else {}
+            patient_name = (patient_data or {}).get("name", "")
+            doctor_name = (doctor_data or {}).get("name", "")
+            appointment_id = int(item["appointment_id"])
+            appointment_lookup[appointment_id] = item
+            appointment_display.append({
+                "Appointment ID": appointment_id,
                 "Patient": patient_name,
                 "Doctor": doctor_name,
-                "Date": item["appointment_date"],
-                "Time": item["appointment_time"],
-                "Status": item["status"]
+                "Date": item.get("appointment_date"),
+                "Time": item.get("appointment_time"),
+                "Status": item.get("status")
             })
 
-        appointments_df = pd.DataFrame(appointments)
+        appointments_df = pd.DataFrame(appointment_display)
+
+        # ----------------------------
+        # Reschedule an appointment
+        # ----------------------------
+        st.subheader("Reschedule Appointment")
+        reschedulable_ids = [
+            appointment_id for appointment_id, row in appointment_lookup.items()
+            if str(row.get("status", "")).lower() not in ("cancelled", "canceled", "completed")
+        ]
+
+        if not reschedulable_ids:
+            st.info("There are no appointments available to reschedule.")
+        else:
+            def appointment_label(appointment_id):
+                row = appointment_lookup[appointment_id]
+                patient_data = row.get("patient")
+                doctor_data = row.get("doctor")
+                if isinstance(patient_data, list):
+                    patient_data = patient_data[0] if patient_data else {}
+                if isinstance(doctor_data, list):
+                    doctor_data = doctor_data[0] if doctor_data else {}
+                p_name = (patient_data or {}).get("name", "Patient")
+                d_name = (doctor_data or {}).get("name", "Doctor")
+                return f"#{appointment_id} - {p_name} with {d_name} ({row.get('appointment_date')})"
+
+            selected_reschedule_id = st.selectbox(
+                "Select appointment to reschedule",
+                options=reschedulable_ids,
+                format_func=appointment_label,
+                key="reschedule_appointment_id"
+            )
+            selected_row = appointment_lookup[selected_reschedule_id]
+            try:
+                current_date = date.fromisoformat(str(selected_row["appointment_date"])[:10])
+            except (ValueError, TypeError):
+                current_date = date.today()
+            try:
+                current_time = time.fromisoformat(str(selected_row["appointment_time"]))
+            except (ValueError, TypeError):
+                current_time = time(9, 0)
+
+            with st.form("reschedule_appointment_form"):
+                new_date = st.date_input(
+                    "New Appointment Date", value=max(current_date, date.today()),
+                    min_value=date.today(), format="YYYY-MM-DD",
+                    key="reschedule_new_date"
+                )
+                new_time = st.time_input(
+                    "New Appointment Time", value=current_time,
+                    key="reschedule_new_time"
+                )
+                reschedule_submitted = st.form_submit_button("Save Rescheduled Appointment")
+
+            if reschedule_submitted:
+                try:
+                    conflict_response = (
+                        db.table("appointment")
+                        .select("appointment_id, status")
+                        .eq("doctor_id", selected_row["doctor_id"])
+                        .eq("appointment_date", new_date.isoformat())
+                        .eq("appointment_time", new_time.isoformat())
+                        .execute()
+                    )
+                    active_conflicts = [
+                        row for row in (conflict_response.data or [])
+                        if int(row["appointment_id"]) != selected_reschedule_id
+                        and str(row.get("status", "")).lower() not in ("cancelled", "canceled")
+                    ]
+                    if active_conflicts:
+                        st.error("This doctor already has an appointment at the selected date and time.")
+                    else:
+                        db.table("appointment").update({
+                            "appointment_date": new_date.isoformat(),
+                            "appointment_time": new_time.isoformat()
+                        }).eq("appointment_id", selected_reschedule_id).execute()
+                        st.success("Appointment rescheduled successfully!")
+                        st.rerun()
+                except Exception as e:
+                    st.error(f"Unable to reschedule appointment: {e}")
+
+        st.divider()
+
+        # ----------------------------
+        # Cancel an appointment
+        # ----------------------------
+        st.subheader("Cancel Appointment")
+        cancellable_ids = [
+            appointment_id for appointment_id, row in appointment_lookup.items()
+            if str(row.get("status", "")).lower() not in ("cancelled", "canceled", "completed")
+        ]
+        if not cancellable_ids:
+            st.info("There are no appointments available to cancel.")
+        else:
+            with st.form("cancel_appointment_form"):
+                selected_cancel_id = st.selectbox(
+                    "Select appointment to cancel",
+                    options=cancellable_ids,
+                    format_func=appointment_label,
+                    key="cancel_appointment_id"
+                )
+                confirm_cancel = st.checkbox("I confirm that this appointment should be cancelled.")
+                cancel_submitted = st.form_submit_button("Cancel Appointment")
+
+            if cancel_submitted:
+                if not confirm_cancel:
+                    st.warning("Please confirm cancellation first.")
+                else:
+                    try:
+                        db.table("appointment").update({
+                            "status": "Cancelled"
+                        }).eq("appointment_id", selected_cancel_id).execute()
+                        st.success("Appointment cancelled. The record has been retained in the database.")
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Unable to cancel appointment: {e}")
 
         st.divider()
         st.subheader("Appointment List")
-
         search = st.text_input(
             "🔍 Search by Patient, Doctor or Status",
-            placeholder="Enter search term..."
+            placeholder="Enter search term...",
+            key="appointment_search"
         )
-
         if search and not appointments_df.empty:
             mask = appointments_df.astype(str).apply(
-                lambda column: column.str.contains(
-                    search,
-                    case=False,
-                    na=False
-                )
+                lambda column: column.str.contains(search, case=False, na=False)
             ).any(axis=1)
-
             appointments_df = appointments_df[mask]
 
-        st.dataframe(
-            appointments_df,
-            use_container_width=True,
-            hide_index=True
-        )
-
-        st.caption(
-            f"Total appointments displayed: {len(appointments_df)}"
-        )
+        if appointments_df.empty:
+            st.info("No appointments found.")
+        else:
+            st.dataframe(
+                appointments_df,
+                use_container_width=True,
+                hide_index=True
+            )
+        st.caption(f"Total appointments displayed: {len(appointments_df)}")
 
     except Exception as e:
-        st.error(f"Unable to load appointment data: {e}")
+        st.error(f"Unable to load appointment management data: {e}")
 # =========================================================
 # Medical Management
 # =========================================================      
