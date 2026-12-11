@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+from datetime import date
 from supabase import create_client
 
 
@@ -472,15 +473,18 @@ elif page == "Patient Management":
 
             national_id = st.text_input("National ID")
 
-            has_dob = st.checkbox("Add Date of Birth")
-
-            date_of_birth = None
+           has_dob = st.checkbox("Add Date of Birth")
 
             if has_dob:
-
                 date_of_birth = st.date_input(
-                    "Date of Birth"
+                    "Date of Birth",
+                    value=date.today(),
+                    min_value=date(1900, 1, 1),
+                    max_value=date.today(),
+                    format="YYYY-MM-DD"
                 )
+            else:
+                date_of_birth = None
 
             phone = st.text_input("Phone Number")
 
@@ -529,16 +533,17 @@ elif page == "Patient Management":
 
                                 "national_id": national_id.strip(),
 
-                                "date_of_birth": (
-                                    str(date_of_birth)
-                                    if date_of_birth
-                                    else None
-                                ),
-
-                                "phone": phone.strip() or None,
-
-                                "address": address.strip() or None
-                            }
+                                new_patient = {
+                                    "name": name.strip(),
+                                    "national_id": national_id.strip(),
+                                    "date_of_birth": (
+                                        date_of_birth.isoformat()
+                                        if date_of_birth else None
+                                    ),
+                                    "phone": phone.strip() or None,
+                                    "address": address.strip() or None
+                                }
+                            
 
                             # Insert patient into Supabase
 
