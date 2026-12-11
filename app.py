@@ -332,9 +332,7 @@ if page == "Dashboard":
                     card_html,
                     unsafe_allow_html=True
                 )
-                """, unsafe_allow_html=True)
-
-        st.write("")
+    
         st.write("")
 
         # Dashboard content
