@@ -1,3 +1,5 @@
+import streamlit as st
+import pandas as pd
 from supabase import create_client, Client
 
 @st.cache_resource
@@ -15,8 +17,6 @@ try:
 except Exception as e:
     st.error(f"Connection failed: {e}")
     
-import streamlit as st
-import pandas as pd
 
 # Page configuration
 st.set_page_config(
