@@ -194,6 +194,117 @@ if page == "Dashboard":
     )
 
 
+# Patient Management
+elif page == "Patient Management":
+
+    st.markdown(
+        '<div class="main-title">Patient Management</div>',
+        unsafe_allow_html=True
+    )
+
+    st.write("Manage hospital patients and their information.")
+
+    # Initialize sample patient data
+    if "patients" not in st.session_state:
+        st.session_state.patients = [
+            {"Patient ID": 1, "Name": "Ahmed Ali", "National ID": ""},
+            {"Patient ID": 2, "Name": "Sara Hassan", "National ID": ""},
+            {"Patient ID": 3, "Name": "Omar Khalid", "National ID": ""},
+            {"Patient ID": 4, "Name": "Mona Abdullah", "National ID": ""},
+            {"Patient ID": 5, "Name": "Faisal Salem", "National ID": ""},
+            {"Patient ID": 6, "Name": "Noura Ibrahim", "National ID": ""},
+            {"Patient ID": 7, "Name": "Khalid Saad", "National ID": ""},
+            {"Patient ID": 8, "Name": "Reem Adel", "National ID": ""},
+            {"Patient ID": 9, "Name": "Yousef Majed", "National ID": ""},
+            {"Patient ID": 10, "Name": "Lina Fahad", "National ID": ""}
+        ]
+
+    # Add Patient button
+    if st.button("➕ Add New Patient", type="primary"):
+        st.session_state.show_patient_form = True
+
+    # Add Patient form
+    if st.session_state.get("show_patient_form", False):
+
+        st.subheader("Register New Patient")
+
+        with st.form("patient_form"):
+
+            name = st.text_input("Patient Name")
+            national_id = st.text_input("National ID")
+            date_of_birth = st.date_input(
+                "Date of Birth",
+                value=None
+            )
+            phone = st.text_input("Phone Number")
+            address = st.text_area("Address")
+
+            submitted = st.form_submit_button("Save Patient")
+
+            if submitted:
+
+                if not name or not national_id:
+                    st.error("Patient Name and National ID are required.")
+
+                elif any(
+                    p["National ID"] == national_id
+                    for p in st.session_state.patients
+                ):
+                    st.error("This National ID already exists.")
+
+                else:
+                    new_patient = {
+                        "Patient ID": max(
+                            p["Patient ID"]
+                            for p in st.session_state.patients
+                        ) + 1,
+                        "Name": name,
+                        "National ID": national_id,
+                        "Date of Birth": str(date_of_birth),
+                        "Phone": phone,
+                        "Address": address
+                    }
+
+                    st.session_state.patients.append(new_patient)
+                    st.session_state.show_patient_form = False
+
+                    st.success("Patient added successfully!")
+                    st.rerun()
+
+    st.divider()
+
+    # Search patients
+    st.subheader("Patient List")
+
+    search = st.text_input(
+        "🔍 Search by Patient Name or National ID",
+        placeholder="Enter patient name or National ID..."
+    )
+
+    patients_df = pd.DataFrame(st.session_state.patients)
+
+    if search:
+        patients_df = patients_df[
+            patients_df["Name"].str.contains(
+                search, case=False, na=False
+            )
+            |
+            patients_df["National ID"].str.contains(
+                search, case=False, na=False
+            )
+        ]
+
+    st.dataframe(
+        patients_df,
+        use_container_width=True,
+        hide_index=True
+    )
+
+    st.caption(
+        f"Total patients displayed: {len(patients_df)}"
+    )
+
+
 # Other modules - temporary placeholders
 else:
     st.markdown(
