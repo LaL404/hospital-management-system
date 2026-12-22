@@ -9,7 +9,7 @@ from supabase import create_client
 # =========================================================
 
 st.set_page_config(
-    page_title="Hospital Management System",
+    # page_title="Hospital Management System",
     page_icon="assets/hms_logo.png",
     layout="wide",
     initial_sidebar_state="expanded"
