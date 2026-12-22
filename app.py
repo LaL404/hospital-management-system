@@ -197,7 +197,7 @@ db = st.session_state.auth_client
 
 with st.sidebar:
 
-    st.markdown("## 🏥 HMS")
+    st.image("assets/hms_logo.png", width=190)
 
     st.caption("Hospital Management System")
 
